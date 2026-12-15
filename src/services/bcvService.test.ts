@@ -43,4 +43,20 @@ describe('BCV que sirve el backend', () => {
       new BCVService().getHistoricalBCVRate('2025-06-10T14:30:00.000Z'),
     ).resolves.toBeNull();
   });
+
+  it('usa ve.dolarapi.com como respaldo cuando /bcv falla', async () => {
+    get.mockResolvedValue({ success: false, error: 'Not Found' });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ promedio: 389.5, fechaActualizacion: '2026-12-15T12:00:00Z' }),
+    } as Response);
+
+    try {
+      const rate = await new BCVService().getBCVRate();
+      expect(fetchSpy).toHaveBeenCalledWith('https://ve.dolarapi.com/v1/dolares/oficial');
+      expect(rate).toEqual({ rate: 389.5, lastUpdated: '2026-12-15T12:00:00Z' });
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });
