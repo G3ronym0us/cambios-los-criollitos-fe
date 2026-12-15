@@ -10,6 +10,7 @@ export function useIsMobile(breakpointPx = 640): boolean {
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mql = window.matchMedia(`(max-width: ${breakpointPx - 0.02}px)`);
     const update = () => setIsMobile(mql.matches);
     update();

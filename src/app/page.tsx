@@ -131,8 +131,8 @@ const ExchangeRatesDashboard = () => {
       </div>
 
       {/* Contenido principal - Solo calculadora */}
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
-        <div className="mx-auto max-w-4xl space-y-4">
+      <div className="mx-auto w-full max-w-7xl px-3 py-3 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
+        <div className="mx-auto max-w-4xl space-y-2.5 sm:space-y-4">
           {driftedManualRates.length > 0 && (
             <button
               type="button"

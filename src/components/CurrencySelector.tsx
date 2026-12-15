@@ -24,8 +24,8 @@ const CurrencySelector: React.FC<CurrencySelectorProps> = ({
   const [showToDropdown, setShowToDropdown] = useState(false);
 
   return (
-    <div className="mb-4">
-      <div className="rounded-xl border border-border bg-muted/40 p-3 sm:p-4">
+    <div className="mb-2.5 sm:mb-4">
+      <div className="rounded-xl border border-border bg-muted/40 p-2 sm:p-4">
         <div className="flex items-center justify-center gap-2">
           <CurrencyChip
             currency={fromCurrency}

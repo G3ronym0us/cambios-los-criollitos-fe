@@ -41,9 +41,19 @@ afterEach(() => {
   bcv.historical = { USD: 240, EUR: null };
   bcv.calls = [];
 });
+const yesterdayIsoAt = (hhmm: string) => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return new Date(`${yyyy}-${mm}-${dd}T${hhmm}`).toISOString();
+};
 const changeDate = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Consultar tasa histórica' }));
-  fireEvent.change(screen.getByLabelText('Fecha y hora'), { target: { value: '2025-06-10T14:30' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Ayer' }));
+  fireEvent.change(screen.getByLabelText('Hora local'), { target: { value: '14:30' } });
+  return yesterdayIsoAt('14:30');
 };
 const amount = (container: HTMLElement, side: string) => container.querySelector<HTMLInputElement>(`#amount-${side}`)!;
 const bcvAmount = (container: HTMLElement) => container.querySelector<HTMLInputElement>('#amount-bcv');
@@ -51,14 +61,14 @@ const bcvAmount = (container: HTMLElement) => container.querySelector<HTMLInputE
 describe('pantalla de la calculadora histórica', () => {
   it('mantiene el formulario recogido hasta que el administrador elige consultar el histórico', async () => {
     await act(async () => { render(<CurrencyCalculator rates={rates} user={{ role: 'ROOT' }} />); });
-    expect(screen.queryByLabelText('Fecha y hora')).toBeNull();
+    expect(screen.queryByLabelText('Hora local')).toBeNull();
     expect(screen.getByRole('button', { name: 'Consultar tasa histórica' }).getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'Consultar tasa histórica' }));
-    expect(screen.getByLabelText('Fecha y hora')).toBeTruthy();
+    expect(screen.getByLabelText('Hora local')).toBeTruthy();
   });
   it.each([null, { role: 'USER' }])('oculta la consulta para visitantes y usuarios: %s', async user => {
     await act(async () => { render(<CurrencyCalculator rates={rates} user={user} />); });
-    expect(screen.queryByLabelText('Fecha y hora')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Consultar tasa histórica' })).toBeNull();
   });
 
   it.each(['ROOT', 'MODERATOR'])('permite consultar al rol %s y conserva el monto al volver a actual', async role => {
@@ -84,11 +94,10 @@ describe('pantalla de la calculadora histórica', () => {
   it('consulta el BCV de la misma fecha que la tasa del par', async () => {
     request.mockResolvedValue({ success: true, data: historic });
     render(<CurrencyCalculator rates={rates} user={{ role: 'ROOT' }} />);
-    changeDate();
+    const iso = changeDate();
     fireEvent.click(screen.getByRole('button', { name: 'Cargar tasa histórica' }));
 
     await waitFor(() => expect(bcv.calls.length).toBeGreaterThan(0));
-    const iso = new Date('2025-06-10T14:30').toISOString();
     expect(bcv.calls).toEqual(expect.arrayContaining([
       { at: iso, currency: 'USD' },
       { at: iso, currency: 'EUR' },
@@ -133,11 +142,11 @@ describe('pantalla de la calculadora histórica', () => {
     request.mockResolvedValueOnce({ success: true, data: historic });
     request.mockResolvedValueOnce({ success: true, data: { ...rates[1], rate: 0.025, created_at: historic.created_at } });
     const { container } = render(<CurrencyCalculator rates={rates} user={{ role: 'ROOT' }} />);
-    changeDate();
+    const iso = changeDate();
     fireEvent.click(screen.getByRole('button', { name: 'Cargar tasa histórica' }));
     await waitFor(() => expect(amount(container, 'to')?.value).toBe('40'));
     fireEvent.click(screen.getByRole('button', { name: 'Intercambiar monedas' }));
-    await waitFor(() => expect(request).toHaveBeenLastCalledWith('pair-b', new Date('2025-06-10T14:30').toISOString()));
+    await waitFor(() => expect(request).toHaveBeenLastCalledWith('pair-b', iso));
     await waitFor(() => expect(amount(container, 'to')?.value).toBe('0.03'));
   });
 });

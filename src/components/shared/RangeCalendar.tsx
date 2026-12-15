@@ -18,10 +18,12 @@ import {
 interface RangeCalendarProps {
   value: DateRange;
   onChange: (range: DateRange) => void;
+  /** En modo `single`, un toque selecciona ese día inmediatamente (sin segundo toque de rango). */
+  mode?: 'range' | 'single';
 }
 
-/** Calendario de selección de rango (dos toques) con salto rápido de mes/año. */
-export function RangeCalendar({ value, onChange }: RangeCalendarProps) {
+/** Calendario reutilizable (rango en dos toques o día único) con salto rápido de mes/año. */
+export function RangeCalendar({ value, onChange, mode = 'range' }: RangeCalendarProps) {
   const anchor = parseISO(value.from) ?? parseISO(value.to) ?? new Date();
   const [view, setView] = useState({ year: anchor.getFullYear(), month: anchor.getMonth() });
   const [jump, setJump] = useState<{ open: boolean; year: number }>({
@@ -33,7 +35,7 @@ export function RangeCalendar({ value, onChange }: RangeCalendarProps) {
   const today = toISO(new Date());
   const days = buildMonthGrid(view.year, view.month);
   const { from, to } = value;
-  const previewEnd = from && !to ? hovered : null;
+  const previewEnd = mode === 'range' && from && !to ? hovered : null;
 
   const shiftMonth = (delta: number) => {
     setView((v) => {
@@ -141,9 +143,9 @@ export function RangeCalendar({ value, onChange }: RangeCalendarProps) {
                 );
               }
               const isStart = cell.iso === from;
-              const isEnd = cell.iso === to;
+              const isEnd = mode === 'single' ? isStart : cell.iso === to;
               const isEndpoint = isStart || isEnd;
-              const isBetween = inRange(cell.iso, from, to) && !isEndpoint;
+              const isBetween = mode === 'range' && inRange(cell.iso, from, to) && !isEndpoint;
               const isPreview =
                 !!previewEnd &&
                 !!from &&
@@ -155,7 +157,14 @@ export function RangeCalendar({ value, onChange }: RangeCalendarProps) {
                 <div key={cell.iso} className="py-0.5 text-center">
                   <button
                     type="button"
-                    onClick={() => onChange(toggleRangeDay(value, cell.iso))}
+                    aria-pressed={isEndpoint}
+                    onClick={() =>
+                      onChange(
+                        mode === 'single'
+                          ? { from: cell.iso, to: cell.iso }
+                          : toggleRangeDay(value, cell.iso),
+                      )
+                    }
                     onMouseEnter={() => setHovered(cell.iso)}
                     onMouseLeave={() => setHovered((h) => (h === cell.iso ? null : h))}
                     className={cn(
