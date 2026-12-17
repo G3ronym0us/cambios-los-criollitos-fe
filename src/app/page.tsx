@@ -61,22 +61,28 @@ const ExchangeRatesDashboard = () => {
   return (
     <div className="min-h-screen bg-background">
       {/* Header compacto */}
-      <div className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur-sm">
-        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-4 lg:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 sm:gap-4">
-              <Image src="/logo.svg" alt="Cambios Los Criollitos" width={40} height={40} className="shrink-0" />
-              <div>
-                <h1 className="text-lg font-bold text-foreground sm:text-xl lg:text-2xl">
+      <header className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur-sm">
+        <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6 sm:py-4 lg:px-8">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
+              <Image
+                src="/logo.svg"
+                alt="Cambios Los Criollitos"
+                width={40}
+                height={40}
+                className="h-8 w-8 shrink-0 sm:h-10 sm:w-10"
+              />
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-bold leading-tight text-foreground sm:text-xl lg:text-2xl">
                   Cambios Los Criollitos
                 </h1>
-                <p className="text-xs text-muted-foreground sm:text-sm">
+                <p className="hidden text-xs text-muted-foreground sm:block sm:text-sm">
                   Tasas de cambio en tiempo real
                 </p>
               </div>
             </div>
 
-            <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
               {driftedManualRates.length > 0 && (
                 <button
                   type="button"
@@ -84,7 +90,7 @@ const ExchangeRatesDashboard = () => {
                   title="Revisar precios manuales alejados"
                   aria-label={`Revisar ${driftedManualRates.length} ${driftedManualRates.length === 1 ? 'precio manual desfasado' : 'precios manuales desfasados'}`}
                   className={cn(
-                    'inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                    'inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                     hasCriticalDrift
                       ? 'border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15'
                       : 'border-amber-500/40 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400',
@@ -108,6 +114,7 @@ const ExchangeRatesDashboard = () => {
                 onClick={fetchRates}
                 disabled={loading}
                 title="Actualizar tasas"
+                aria-label="Actualizar tasas"
                 className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg bg-primary/10 p-2 text-primary transition-colors hover:bg-primary/15 disabled:opacity-50 sm:px-4 sm:py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <RefreshCw className={cn('h-5 w-5', loading && 'animate-spin')} aria-hidden />
@@ -120,15 +127,15 @@ const ExchangeRatesDashboard = () => {
                 href="/admin"
                 title="Abrir administración"
                 aria-label="Abrir administración"
-                className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg bg-secondary px-3 py-2 text-secondary-foreground transition-colors hover:bg-secondary/80 sm:px-4 sm:py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg bg-secondary p-2 text-secondary-foreground transition-colors hover:bg-secondary/80 sm:px-4 sm:py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <Settings className="h-5 w-5" aria-hidden />
-                <span className="font-medium">Admin</span>
+                <span className="hidden font-medium sm:inline">Admin</span>
               </Link>
             </div>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Contenido principal - Solo calculadora */}
       <div className="mx-auto w-full max-w-7xl px-3 py-3 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
