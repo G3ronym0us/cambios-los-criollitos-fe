@@ -24,6 +24,7 @@ import {
   Bell,
   Calculator,
   ScanSearch,
+  Bot,
 } from 'lucide-react';
 import { Role } from '@/utils/enums';
 import NotificationBell from '@/components/admin/NotificationBell';
@@ -48,6 +49,7 @@ const navigation = [
   { name: 'Clientes', href: '/admin/clients', icon: Contact },
   { name: 'Fondos', href: '/admin/funds', icon: Wallet },
   { name: 'Análisis', href: '/admin/analyses', icon: ScanSearch },
+  { name: 'Bot WhatsApp', href: '/admin/bot', icon: Bot },
   { name: 'Alertas', href: '/admin/alerts', icon: Bell },
 ];
 
