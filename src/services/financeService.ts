@@ -172,6 +172,21 @@ export const financeService = {
     return httpClient.post<FinanceSyncResult>(`/admin/finance/sync/binance?days=${days}`, {});
   },
 
+  async reconcile(days = 30) {
+    return httpClient.post<{
+      matched_count: number;
+      matched_usdt_total: number;
+      pairs: Array<{
+        binance_uuid: string;
+        bank_uuid: string;
+        bank_provider: string;
+        amount_usdt: number;
+        amount_ves: number;
+        occurred_at: string;
+      }>;
+    }>(`/admin/finance/reconcile?days=${days}`, {});
+  },
+
   async listRules() {
     return httpClient.get<FinanceRule[]>('/admin/finance/rules');
   },

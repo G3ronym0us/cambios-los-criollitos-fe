@@ -66,6 +66,7 @@ export default function FinancePage() {
   const [rules, setRules] = useState<FinanceRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncingBinance, setSyncingBinance] = useState(false);
+  const [reconciling, setReconciling] = useState(false);
 
   // Filters
   const [accountFilter, setAccountFilter] = useState('');
@@ -144,6 +145,22 @@ export default function FinancePage() {
       return;
     }
     toast.success(`Binance sincronizado: ${res.data.inserted_count} movimientos nuevos (${res.data.fetched_count} leídos)`);
+    void loadAll();
+  };
+
+  const handleReconcile = async () => {
+    setReconciling(true);
+    const res = await financeService.reconcile(30);
+    setReconciling(false);
+    if (!res.success || !res.data) {
+      toast.error(res.error || 'Error al cruzar Binance con bancos');
+      return;
+    }
+    toast.success(
+      res.data.matched_count > 0
+        ? `Cruzados ${res.data.matched_count} pares Binance ↔ Banco (${fmtUsdt(res.data.matched_usdt_total)} USDT)`
+        : 'No hay nuevos pares pendientes por cruzar'
+    );
     void loadAll();
   };
 
@@ -377,6 +394,10 @@ export default function FinancePage() {
         <Button size="sm" disabled={syncingBinance} onClick={() => void handleSyncBinance()}>
           <RefreshCw className={`mr-1.5 h-4 w-4 ${syncingBinance ? 'animate-spin' : ''}`} />
           {syncingBinance ? 'Sincronizando Binance...' : 'Sincronizar Binance'}
+        </Button>
+        <Button size="sm" variant="secondary" disabled={reconciling} onClick={() => void handleReconcile()}>
+          <RefreshCw className={`mr-1.5 h-4 w-4 ${reconciling ? 'animate-spin' : ''}`} />
+          {reconciling ? 'Cruzando...' : 'Cruzar Binance ↔ Bancos'}
         </Button>
         <Button size="sm" variant="outline" onClick={() => setShowCsvImport((v) => !v)}>
           <Upload className="mr-1.5 h-4 w-4" />
