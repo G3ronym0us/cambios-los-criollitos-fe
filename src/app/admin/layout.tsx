@@ -25,6 +25,7 @@ import {
   Calculator,
   ScanSearch,
   Bot,
+  PiggyBank,
 } from 'lucide-react';
 import { Role } from '@/utils/enums';
 import NotificationBell from '@/components/admin/NotificationBell';
@@ -50,6 +51,7 @@ const navigation = [
   { name: 'Fondos', href: '/admin/funds', icon: Wallet },
   { name: 'Análisis', href: '/admin/analyses', icon: ScanSearch },
   { name: 'Bot WhatsApp', href: '/admin/bot', icon: Bot },
+  { name: 'Mis Finanzas', href: '/admin/finance', icon: PiggyBank },
   { name: 'Alertas', href: '/admin/alerts', icon: Bell },
 ];
 
