@@ -2,7 +2,7 @@
 
 import { memo } from 'react';
 import Link from 'next/link';
-import { Ban, Building2, ChevronRight, Coins, Eye, Users, Wallet, Tag } from 'lucide-react';
+import { Ban, Building2, ChevronRight, Coins, Eye, Handshake, Users, Wallet, Tag } from 'lucide-react';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { cn } from '@/lib/utils';
 import { isEntityClientPhone } from '@/utils/functions';
@@ -88,6 +88,7 @@ export const ClientItem = memo(function ClientItem({ client, pending }: ClientIt
   const entity = isEntityClientPhone(client.phone);
   const displayName = client.display_name || (group ? 'Grupo sin nombre' : 'Sin nombre');
   const initial = (client.display_name || (group ? 'G' : '?')).charAt(0).toUpperCase();
+  const extraPhonesCount = Math.max(0, (client.phones?.length ?? 0) - 1);
 
   return (
     <Link
@@ -118,7 +119,12 @@ export const ClientItem = memo(function ClientItem({ client, pending }: ClientIt
           {client.is_blocked ? (
             <StatusBadge tone="destructive" icon={Ban}>Bloqueado</StatusBadge>
           ) : null}
-          {client.is_tracked ? <StatusBadge tone="info" icon={Eye}>Seguido</StatusBadge> : null}
+          {client.is_tracked && !client.is_blocked ? (
+            <StatusBadge tone="success" icon={Eye}>Bot activo</StatusBadge>
+          ) : null}
+          {client.partner_group_name ? (
+            <StatusBadge tone="info" icon={Handshake}>Socio · {client.partner_group_name}</StatusBadge>
+          ) : null}
           {client.is_usdt_authorized ? (
             <StatusBadge tone="success" icon={Coins}>USDT</StatusBadge>
           ) : null}
@@ -140,6 +146,11 @@ export const ClientItem = memo(function ClientItem({ client, pending }: ClientIt
           {entity
             ? `Entidad${client.linked_group_jid ? ' · grupo vinculado' : ''}`
             : formatPhone(client.phone)}
+          {!entity && extraPhonesCount > 0 ? (
+            <span className="ml-1 font-medium text-primary">
+              +{extraPhonesCount} {extraPhonesCount === 1 ? 'tel.' : 'tels.'}
+            </span>
+          ) : null}
           {client.preferred_pair_symbol ? <> · {client.preferred_pair_symbol}</> : null}
         </span>
       </span>

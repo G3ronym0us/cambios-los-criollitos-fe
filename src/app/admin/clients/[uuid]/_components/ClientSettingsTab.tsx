@@ -17,11 +17,13 @@ import {
 } from '@/components/ui/drawer';
 import { PairPicker, type PairRate, type PairUsage } from '@/components/shared/PairPicker';
 import { ratesService } from '@/services/ratesService';
+import { isEntityClientPhone } from '@/utils/functions';
 import { quotedRateOf } from '@/utils/rounding';
 import type { CurrencyPairData } from '@/types/admin';
 import type { ClientData, ClientUpdate } from '@/types/client';
 import type { OperationData } from '@/types/operation';
 import { ClientAccountsCard } from './ClientAccountsCard';
+import { ClientPhonesCard } from './ClientPhonesCard';
 
 interface PendingChange {
   title: string;
@@ -39,10 +41,24 @@ interface ClientSettingsTabProps {
    *  usó cada par, para que el selector los ordene sin pedir nada nuevo. */
   operations: OperationData[];
   saving: boolean;
+  phonesBusy: boolean;
   onSave: (data: ClientUpdate, successMessage?: string) => Promise<boolean>;
+  onAddPhone: (phone: string, label?: string) => Promise<boolean>;
+  onSetPrimaryPhone: (phoneUuid: string) => Promise<boolean>;
+  onDeletePhone: (phoneUuid: string) => Promise<boolean>;
 }
 
-export function ClientSettingsTab({ client, pairs, operations, saving, onSave }: ClientSettingsTabProps) {
+export function ClientSettingsTab({
+  client,
+  pairs,
+  operations,
+  saving,
+  phonesBusy,
+  onSave,
+  onAddPhone,
+  onSetPrimaryPhone,
+  onDeletePhone,
+}: ClientSettingsTabProps) {
   // Datos (nombre + par) → edición agrupada con un solo "Guardar cambios". '' es "sin par
   // preferido" — mismo centinela que usa el propio PairPicker para "nada elegido".
   const [name, setName] = useState(client.display_name ?? '');
@@ -139,9 +155,9 @@ export function ClientSettingsTab({ client, pairs, operations, saving, onSave }:
   ) => {
     const copy: Record<typeof key, { on: string; off: string; okOn: string; okOff: string }> = {
       is_tracked: {
-        on: 'El cliente aparecerá en el seguimiento del operador.',
-        off: 'El cliente dejará de aparecer en el seguimiento.',
-        okOn: 'Cliente en seguimiento',
+        on: 'El bot escuchará todos los teléfonos de este cliente (incluso en modo "Solo clientes activos") y aplicará su par por defecto.',
+        off: 'El bot dejará de incluir a este cliente en modo "Solo clientes activos" y no aplicará su par por defecto.',
+        okOn: 'Cliente activo en el bot',
         okOff: 'Seguimiento desactivado',
       },
       is_usdt_authorized: {
@@ -233,7 +249,7 @@ export function ClientSettingsTab({ client, pairs, operations, saving, onSave }:
               clearable
             />
             <p className="text-xs text-muted-foreground">
-              El bot usa este par cuando el cliente cotiza sin especificar uno.
+              El bot usa este par cuando el cliente cotiza sin especificar uno (aplica a todos sus teléfonos).
             </p>
           </div>
 
@@ -252,13 +268,28 @@ export function ClientSettingsTab({ client, pairs, operations, saving, onSave }:
         </CardContent>
       </Card>
 
+      {/* Teléfonos de WhatsApp (principal + adicionales) */}
+      {!isEntityClientPhone(client.phone) && !client.phone.includes('@g.us') && !client.phone.startsWith('anon:') ? (
+        <ClientPhonesCard
+          client={client}
+          busy={phonesBusy}
+          onAddPhone={onAddPhone}
+          onSetPrimary={onSetPrimaryPhone}
+          onDeletePhone={onDeletePhone}
+        />
+      ) : null}
+
       {/* Libreta de cuentas de pago (varias, con nombre de beneficiario) */}
       <ClientAccountsCard clientUuid={client.uuid} />
 
       {/* Switches: confirmación individual */}
       <Card>
         <CardContent className="flex flex-col gap-2 p-4 sm:p-6">
-          {toggleRow('is_tracked', 'Seguido', 'Aparece en el seguimiento del operador.')}
+          {toggleRow(
+            'is_tracked',
+            'Escuchado / Seguido por el bot',
+            'El bot procesa sus mensajes (incluso en modo "Solo clientes activos") y aplica su par por defecto.',
+          )}
           {toggleRow('is_usdt_authorized', 'USDT autorizado', 'Puede cotizar pares con USDT a tasa de mercado.')}
           {toggleRow(
             'is_rate_setter',

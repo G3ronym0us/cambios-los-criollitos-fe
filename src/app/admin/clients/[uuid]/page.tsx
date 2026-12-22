@@ -3,7 +3,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, Ban, Coins, Eye, HandCoins, Truck, Users, UserX, Wallet, Tag } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Ban, Coins, Eye, HandCoins, Handshake, Truck, Users, UserX, Wallet, Tag } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -132,7 +132,7 @@ function ClientProfileContent() {
   };
   const { state, actions } = useClientProfile(uuid);
   const {
-    client, loading, notFound, saving, operations, operationsLoading, pairs,
+    client, loading, notFound, saving, phonesBusy, operations, operationsLoading, pairs,
     balance, balanceLoading, loans, loansLoading, loanTotals, unlinked, pendingEntries,
   } = state;
 
@@ -182,7 +182,12 @@ function ClientProfileContent() {
       <div className="flex flex-wrap items-center gap-2">
         {group ? <StatusBadge tone="neutral" icon={Users}>Grupo</StatusBadge> : null}
         {client.is_blocked ? <StatusBadge tone="destructive" icon={Ban}>Bloqueado</StatusBadge> : null}
-        {client.is_tracked ? <StatusBadge tone="info" icon={Eye}>Seguido</StatusBadge> : null}
+        {client.is_tracked && !client.is_blocked ? (
+          <StatusBadge tone="success" icon={Eye}>Bot activo</StatusBadge>
+        ) : null}
+        {client.partner_group_name ? (
+          <StatusBadge tone="info" icon={Handshake}>Socio · {client.partner_group_name}</StatusBadge>
+        ) : null}
         {client.is_usdt_authorized ? <StatusBadge tone="success" icon={Coins}>USDT</StatusBadge> : null}
         {client.is_rate_setter ? <StatusBadge tone="info" icon={Tag}>Fija tasa</StatusBadge> : null}
         {client.balance > 0 ? (
@@ -234,7 +239,11 @@ function ClientProfileContent() {
             pairs={pairs}
             operations={operations}
             saving={saving}
+            phonesBusy={phonesBusy}
             onSave={actions.updateFields}
+            onAddPhone={actions.addPhone}
+            onSetPrimaryPhone={actions.setPrimaryPhone}
+            onDeletePhone={actions.deletePhone}
           />
 
           <Card>

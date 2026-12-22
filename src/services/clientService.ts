@@ -11,6 +11,9 @@ import {
   ClientFilters,
   ClientListResponse,
   ClientPending,
+  ClientPhone,
+  ClientPhoneCreate,
+  ClientPhoneUpdate,
   ClientLoansSummary,
   LoanData,
   ClientUpdate,
@@ -18,6 +21,7 @@ import {
   ManualLoanValuation,
   PendingDelivery,
   PendingDeliveryInput,
+  PhoneClientCreate,
 } from '@/types/client';
 
 export class ClientService {
@@ -53,6 +57,46 @@ export class ClientService {
       display_name: data.display_name,
       linked_group_jid: data.linked_group_jid ?? null,
     });
+    return { success: result.success, data: result.data, error: result.error };
+  }
+
+  // Alta de un cliente de WhatsApp con teléfono propio. Requiere moderador+ en el backend.
+  async createPhoneClient(data: PhoneClientCreate): Promise<ApiResponse<ClientData>> {
+    const result = await httpClient.post<ClientData>('/clients', {
+      phone: data.phone,
+      display_name: data.display_name ?? null,
+      preferred_pair_uuid: data.preferred_pair_uuid ?? null,
+      is_tracked: data.is_tracked ?? true,
+    });
+    return { success: result.success, data: result.data, error: result.error };
+  }
+
+  async addPhone(
+    clientUuid: string,
+    data: ClientPhoneCreate,
+  ): Promise<ApiResponse<ClientPhone>> {
+    const result = await httpClient.post<ClientPhone>(`/clients/${clientUuid}/phones`, {
+      phone: data.phone,
+      label: data.label?.trim() || null,
+      is_primary: data.is_primary ?? false,
+    });
+    return { success: result.success, data: result.data, error: result.error };
+  }
+
+  async updatePhone(
+    clientUuid: string,
+    phoneUuid: string,
+    data: ClientPhoneUpdate,
+  ): Promise<ApiResponse<ClientPhone>> {
+    const result = await httpClient.patch<ClientPhone>(
+      `/clients/${clientUuid}/phones/${phoneUuid}`,
+      data,
+    );
+    return { success: result.success, data: result.data, error: result.error };
+  }
+
+  async deletePhone(clientUuid: string, phoneUuid: string): Promise<ApiResponse<void>> {
+    const result = await httpClient.delete<void>(`/clients/${clientUuid}/phones/${phoneUuid}`);
     return { success: result.success, data: result.data, error: result.error };
   }
 

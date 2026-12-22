@@ -8,7 +8,7 @@ import { LoadingState } from '@/components/shared/LoadingState';
 import { ClientsFilters } from './_components/ClientsFilters';
 import { ClientsList } from './_components/ClientsList';
 import { ClientsPendingSummary } from './_components/ClientsPendingSummary';
-import { NewEntityDialog } from './_components/NewEntityDialog';
+import { NewClientDialog } from './_components/NewClientDialog';
 import { useClients } from './_hooks/useClients';
 
 /**
@@ -21,14 +21,16 @@ import { useClients } from './_hooks/useClients';
  */
 function ClientsAdminContent() {
   const { state, actions } = useClients();
-  const [entityOpen, setEntityOpen] = useState(false);
+  const [newClientOpen, setNewClientOpen] = useState(false);
 
   return (
     <div className="space-y-4">
-      <NewEntityDialog
-        open={entityOpen}
-        onOpenChange={setEntityOpen}
-        onCreate={actions.createEntity}
+      <NewClientDialog
+        open={newClientOpen}
+        onOpenChange={setNewClientOpen}
+        pairs={state.activePairs}
+        onCreatePhoneClient={actions.createPhoneClient}
+        onCreateEntity={actions.createEntity}
       />
 
       <Card className="overflow-hidden py-0">
@@ -36,13 +38,13 @@ function ClientsAdminContent() {
           <div className="min-w-0">
             <h1 className="text-lg font-bold text-foreground sm:text-xl">Clientes</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              Clientes del bot de WhatsApp: nombres, seguimiento y bloqueos.
+              Clientes del bot de WhatsApp: teléfonos, par por defecto, seguimiento y bloqueos.
               {state.total > 0 ? <> · {state.total} en total</> : null}
             </p>
           </div>
-          <Button variant="outline" className="shrink-0" onClick={() => setEntityOpen(true)}>
+          <Button className="shrink-0" onClick={() => setNewClientOpen(true)}>
             <Plus className="h-4 w-4" />
-            Nuevo cliente-entidad
+            Nuevo cliente
           </Button>
         </header>
 

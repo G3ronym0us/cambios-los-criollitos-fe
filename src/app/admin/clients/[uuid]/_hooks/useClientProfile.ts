@@ -27,6 +27,7 @@ export function useClientProfile(uuid: string) {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [phonesBusy, setPhonesBusy] = useState(false);
   const [operations, setOperations] = useState<OperationData[]>([]);
   /** Lo pendiente agregado por par, tal como lo calcula el servidor. */
   const [pendingEntries, setPendingEntries] = useState<ClientPendingByPair[]>([]);
@@ -234,11 +235,76 @@ export function useClientProfile(uuid: string) {
     [uuid, loadLoans],
   );
 
+  const refreshClientSilently = useCallback(async () => {
+    const result = await clientService.getClient(uuid);
+    if (result.success && result.data) {
+      setClient(result.data);
+    }
+  }, [uuid]);
+
+  const addPhone = useCallback(
+    async (phone: string, label?: string): Promise<boolean> => {
+      setPhonesBusy(true);
+      const result = await clientService.addPhone(uuid, { phone, label });
+      setPhonesBusy(false);
+      if (!result.success) {
+        toast.error(result.error || 'No se pudo agregar el teléfono');
+        return false;
+      }
+      toast.success('Teléfono agregado. El bot lo reconocerá en ≤15 s.');
+      await refreshClientSilently();
+      return true;
+    },
+    [uuid, refreshClientSilently],
+  );
+
+  const setPrimaryPhone = useCallback(
+    async (phoneUuid: string): Promise<boolean> => {
+      setPhonesBusy(true);
+      const result = await clientService.updatePhone(uuid, phoneUuid, { is_primary: true });
+      setPhonesBusy(false);
+      if (!result.success) {
+        toast.error(result.error || 'No se pudo cambiar el teléfono principal');
+        return false;
+      }
+      toast.success('Teléfono principal actualizado');
+      await refreshClientSilently();
+      return true;
+    },
+    [uuid, refreshClientSilently],
+  );
+
+  const deletePhone = useCallback(
+    async (phoneUuid: string): Promise<boolean> => {
+      setPhonesBusy(true);
+      const result = await clientService.deletePhone(uuid, phoneUuid);
+      setPhonesBusy(false);
+      if (!result.success) {
+        toast.error(result.error || 'No se pudo quitar el teléfono');
+        return false;
+      }
+      toast.success('Teléfono eliminado');
+      await refreshClientSilently();
+      return true;
+    },
+    [uuid, refreshClientSilently],
+  );
+
   return {
     state: {
-      client, loading, notFound, saving, operations, operationsLoading, pairs, pendingEntries,
+      client, loading, notFound, saving, phonesBusy, operations, operationsLoading, pairs, pendingEntries,
       balance, balanceLoading, loans, loansLoading, loanTotals, unlinked,
     },
-    actions: { updateFields, reload: load, reloadOperations, adjustBalance, addLoanRepayment, createLoan },
+    actions: {
+      updateFields,
+      reload: load,
+      reloadOperations,
+      adjustBalance,
+      addLoanRepayment,
+      createLoan,
+      addPhone,
+      setPrimaryPhone,
+      deletePhone,
+    },
   };
 }

@@ -56,10 +56,41 @@ export function ClientsFilters({
             type="search"
             value={filters.search}
             onChange={(e) => onChange({ ...filters, search: e.target.value })}
-            placeholder="Nombre o teléfono"
+            placeholder="Nombre, teléfono o alias"
             className="h-10 pl-9"
           />
         </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5 sm:min-w-[190px]">
+        <Label
+          htmlFor="clients-bot-filter"
+          className={cn(
+            'text-[10px] font-bold uppercase tracking-wider',
+            filters.bot !== 'ALL' ? 'text-primary' : 'text-muted-foreground',
+          )}
+        >
+          Estado en Bot
+        </Label>
+        <Select
+          value={filters.bot}
+          onValueChange={(value) => onChange({ ...filters, bot: value as Filters['bot'] })}
+        >
+          <SelectTrigger
+            id="clients-bot-filter"
+            className={cn(
+              'h-10 w-full sm:w-[190px]',
+              filters.bot !== 'ALL' ? 'border-primary ring-3 ring-primary/10' : '',
+            )}
+          >
+            <SelectValue placeholder="Todos" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Todos</SelectItem>
+            <SelectItem value="TRACKED">Escuchados por el bot</SelectItem>
+            <SelectItem value="BLOCKED">Bloqueados</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="flex flex-col gap-1.5 sm:min-w-[220px]">

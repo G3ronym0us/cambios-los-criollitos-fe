@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
+import { adminService } from '@/services/adminService';
 import { clientService } from '@/services/clientService';
-import { ClientData } from '@/types/client';
+import type { CurrencyPairData } from '@/types/admin';
+import { ClientData, PhoneClientCreate } from '@/types/client';
 import { isCashDebt, pendingTotals, type PendingTotals } from '../_lib/pending';
 
 export type BoolFilter = 'ALL' | 'YES' | 'NO';
+export type BotStatusFilter = 'ALL' | 'TRACKED' | 'BLOCKED';
 
 /**
  * Qué deuda buscar. Son dos direcciones y no se mezclan: en un par normal lo pendiente es
@@ -22,13 +25,15 @@ export type ClientsSort = 'amount' | 'age' | 'name';
 
 export interface ClientsFilters {
   search: string;
+  /** Estado frente al bot de WhatsApp: todos, activos/seguidos o bloqueados. */
+  bot: BotStatusFilter;
   /** Con pendiente (cualquiera), sólo lo que le debemos, sólo lo que nos debe, o sin nada. */
   pending: PendingFilter;
   /** Símbolo del par al que acotar la deuda ("USD/VES"), o `''` para todos. */
   pair: string;
 }
 
-const emptyFilters: ClientsFilters = { search: '', pending: 'ALL', pair: '' };
+const emptyFilters: ClientsFilters = { search: '', bot: 'ALL', pending: 'ALL', pair: '' };
 
 /**
  * Cómo abre la lista: lo que NOS DEBEN, que es lo que se persigue a diario. Es el efectivo
@@ -40,19 +45,31 @@ const defaultFilters: ClientsFilters = { ...emptyFilters, pending: 'OWES' };
 export function useClients() {
   const searchParams = useSearchParams();
   const [clients, setClients] = useState<ClientData[]>([]);
+  const [activePairs, setActivePairs] = useState<CurrencyPairData[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // La home enlaza aquí con `?pending=1`: la tarjeta de «por entregar» pulsada allá debe
-  // llegar con el filtro ya puesto, no obligar a un segundo toque sobre el desplegable.
+  // La home enlaza aquí con `?pending=1`; `/admin/bot` enlaza con `?tracked=1`.
   const fromHome = searchParams.get('pending') === '1';
+  const fromBot = searchParams.get('tracked') === '1';
   const [filters, setFilters] = useState<ClientsFilters>(() =>
-    fromHome ? { ...emptyFilters, pending: 'YES' } : defaultFilters,
+    fromBot
+      ? { ...emptyFilters, bot: 'TRACKED' }
+      : fromHome
+        ? { ...emptyFilters, pending: 'YES' }
+        : defaultFilters,
   );
-  // Abre como lista de trabajo —con deuda—, así que el orden por defecto es el de monto.
-  const [sort, setSort] = useState<ClientsSort>('amount');
+  // Abre como lista de trabajo —con deuda—, así que el orden por defecto es el de monto;
+  // desde `/admin/bot` abre ordenado alfabéticamente.
+  const [sort, setSort] = useState<ClientsSort>(fromBot ? 'name' : 'amount');
   // Si el operador ya tocó los filtros, la carga no se los pisa.
-  const touched = useRef(fromHome);
+  const touched = useRef(fromHome || fromBot);
+
+  useEffect(() => {
+    adminService.getCurrencyPairs(0, 200, true).then((res) => {
+      if (res.success && res.data) setActivePairs(res.data.pairs);
+    });
+  }, []);
 
 
   const loadClients = useCallback(async () => {
@@ -90,7 +107,10 @@ export function useClients() {
   }, []);
 
   const hasActiveFilters =
-    filters.search.trim() !== '' || filters.pending !== 'ALL' || filters.pair !== '';
+    filters.search.trim() !== '' ||
+    filters.bot !== 'ALL' ||
+    filters.pending !== 'ALL' ||
+    filters.pair !== '';
 
   /**
    * Cada cliente con su deuda ya acotada al par filtrado. El filtro de par recorta lo que
@@ -117,16 +137,31 @@ export function useClients() {
 
   const filtered = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
+    const qDigits = q.replace(/\D+/g, '');
     return decorated.filter(({ client, totals }) => {
+      if (filters.bot === 'TRACKED' && (!client.is_tracked || client.is_blocked)) {
+        return false;
+      }
+      if (filters.bot === 'BLOCKED' && !client.is_blocked) {
+        return false;
+      }
       if (filters.pending !== 'ALL' && (totals.operations > 0) !== (filters.pending !== 'NO')) {
         return false;
       }
       // Pedir un par es pedir deuda en ese par: un cliente sin nada ahí no pinta nada.
       if (filters.pair && totals.operations === 0) return false;
       if (!q) return true;
+      const matchesPhones = (client.phones ?? []).some(
+        (p) =>
+          p.phone.toLowerCase().includes(q) ||
+          (qDigits && p.phone.includes(qDigits)) ||
+          (p.label || '').toLowerCase().includes(q),
+      );
       return (
         (client.display_name || '').toLowerCase().includes(q) ||
-        client.phone.toLowerCase().includes(q)
+        client.phone.toLowerCase().includes(q) ||
+        (Boolean(qDigits) && client.phone.includes(qDigits)) ||
+        matchesPhones
       );
     });
   }, [decorated, filters]);
@@ -186,6 +221,21 @@ export function useClients() {
   // Clientes que exceden el límite de carga y no están en memoria (ni en la búsqueda).
   const hiddenCount = Math.max(0, total - clients.length);
 
+  // Alta de un cliente de WhatsApp con teléfono propio.
+  const createPhoneClient = useCallback(
+    async (data: PhoneClientCreate): Promise<boolean> => {
+      const result = await clientService.createPhoneClient(data);
+      if (!result.success) {
+        toast.error(result.error || 'No se pudo crear el cliente');
+        return false;
+      }
+      toast.success('Cliente creado');
+      loadClients();
+      return true;
+    },
+    [loadClients],
+  );
+
   // Alta de un negocio sin teléfono propio (cliente-entidad).
   const createEntity = useCallback(
     async (displayName: string, groupJid: string | null): Promise<boolean> => {
@@ -228,12 +278,13 @@ export function useClients() {
       filters,
       sort,
       pairs,
+      activePairs,
       total,
       pendingSummary,
       hasActiveFilters,
       hiddenCount,
     },
-    actions: { setFilters: applyFilters, setSort, resetFilters, reload, createEntity },
+    actions: { setFilters: applyFilters, setSort, resetFilters, reload, createEntity, createPhoneClient },
   };
 }
 

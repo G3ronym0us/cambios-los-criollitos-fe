@@ -3,6 +3,32 @@ import type { OperationData } from './operation';
 // Cliente del bot (whatsapp_clients) visto como "cliente" del negocio.
 // No confundir con UserData (operadores/socios del sistema, con login y rol).
 
+export interface ClientPhone {
+  uuid: string;
+  phone: string;
+  label: string | null;
+  is_primary: boolean;
+  created_at: string | null;
+}
+
+export interface ClientPhoneCreate {
+  phone: string;
+  label?: string | null;
+  is_primary?: boolean;
+}
+
+export interface ClientPhoneUpdate {
+  label?: string | null;
+  is_primary?: boolean;
+}
+
+export interface PhoneClientCreate {
+  phone: string;
+  display_name?: string | null;
+  preferred_pair_uuid?: string | null;
+  is_tracked?: boolean;
+}
+
 export interface ClientData {
   uuid: string;
   phone: string;
@@ -25,6 +51,10 @@ export interface ClientData {
   default_payment_currency: string | null;
   // Grupo de WhatsApp vinculado; solo lo llevan los clientes-entidad.
   linked_group_jid: string | null;
+  // Teléfonos asociados (principal + adicionales).
+  phones?: ClientPhone[];
+  // Grupo del fondo si este cliente corresponde a un socio activo.
+  partner_group_name?: string | null;
   // Saldo a favor en USD (ledger de abonos); 0 si no tiene.
   balance: number;
   /**

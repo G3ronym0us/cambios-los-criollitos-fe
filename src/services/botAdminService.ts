@@ -28,10 +28,28 @@ export interface PartnerSummary {
   extra_phones: PartnerExtraPhone[];
 }
 
+export interface MonitoredClientPhone {
+  uuid: string;
+  phone: string;
+  label?: string | null;
+  is_primary: boolean;
+}
+
+export interface MonitoredClientSummary {
+  uuid: string;
+  display_name?: string | null;
+  primary_phone: string;
+  phones: MonitoredClientPhone[];
+  preferred_pair_symbol?: string | null;
+  partner_username?: string | null;
+  partner_group_name?: string | null;
+}
+
 export interface AdminBotConfig {
   is_paused: boolean;
   monitor_mode: BotMonitorMode;
   allowed_phones: AllowedPhoneEntry[];
+  monitored_clients: MonitoredClientSummary[];
   monitor_groups: boolean;
   connection_status: BotConnectionStatus;
   effective_status: BotConnectionStatus;
