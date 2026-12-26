@@ -45,4 +45,57 @@ describe('financeService', () => {
       category: 'Comida',
     });
   });
+
+  it('calls balance sheet, obligations, snapshots, and quick-entry endpoints', async () => {
+    vi.mocked(httpClient.get).mockResolvedValue({ success: true, data: {} as never });
+    vi.mocked(httpClient.post).mockResolvedValue({ success: true, data: {} as never });
+    vi.mocked(httpClient.patch).mockResolvedValue({ success: true, data: {} as never });
+
+    await financeService.getBalanceSheet();
+    expect(httpClient.get).toHaveBeenCalledWith('/admin/finance/balance-sheet');
+
+    await financeService.updateAccount('acc-cash', { current_balance: 380 });
+    expect(httpClient.patch).toHaveBeenCalledWith('/admin/finance/accounts/acc-cash', {
+      current_balance: 380,
+    });
+
+    await financeService.createObligation({
+      side: 'LIABILITY',
+      person_name: 'Fabiola',
+      currency: 'USD_BCV',
+      amount: 509,
+    });
+    expect(httpClient.post).toHaveBeenCalledWith('/admin/finance/obligations', {
+      side: 'LIABILITY',
+      person_name: 'Fabiola',
+      currency: 'USD_BCV',
+      amount: 509,
+    });
+
+    await financeService.adjustObligation('ob-1', { delta: -50, note: 'Abono' });
+    expect(httpClient.post).toHaveBeenCalledWith('/admin/finance/obligations/ob-1/adjust', {
+      delta: -50,
+      note: 'Abono',
+    });
+
+    await financeService.createSnapshot('Corte 26-dic');
+    expect(httpClient.post).toHaveBeenCalledWith('/admin/finance/snapshots', {
+      label: 'Corte 26-dic',
+    });
+
+    await financeService.createQuickEntry({
+      kind: 'EXCHANGE_COL',
+      currency: 'COP',
+      amount: 100000,
+      my_profit_pct: 4,
+      partner_profit_pct: 4,
+    });
+    expect(httpClient.post).toHaveBeenCalledWith('/admin/finance/quick-entry', {
+      kind: 'EXCHANGE_COL',
+      currency: 'COP',
+      amount: 100000,
+      my_profit_pct: 4,
+      partner_profit_pct: 4,
+    });
+  });
 });

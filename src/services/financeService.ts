@@ -1,5 +1,10 @@
 import { httpClient } from '@/utils/httpInterceptor';
 
+export type AccountType = 'BANK' | 'CRYPTO' | 'CASH' | 'WALLET';
+export type ObligationSide = 'RECEIVABLE' | 'LIABILITY';
+export type ObligationCurrency = 'USDT' | 'USD' | 'USD_BCV' | 'VES' | 'COP';
+export type QuickEntryKind = 'EXCHANGE_COL' | 'EXCHANGE_OTHER' | 'EXPENSE_PERSONAL' | 'CUSTODY';
+
 export type MovementDirection = 'IN' | 'OUT';
 export type MovementChannel =
   | 'PAGO_MOVIL'
@@ -23,7 +28,7 @@ export type MovementClassification =
 export interface FinanceAccount {
   uuid: string;
   provider: string;
-  account_type: 'BANK' | 'CRYPTO';
+  account_type: AccountType;
   label: string;
   currency: string;
   account_number_last4?: string | null;
@@ -102,10 +107,110 @@ export interface FinanceSyncResult {
   inserted_count: number;
 }
 
+export interface FinanceObligationAdjustment {
+  uuid: string;
+  delta: number;
+  previous_amount: number;
+  new_amount: number;
+  note?: string | null;
+  created_at: string;
+}
+
+export interface FinanceObligation {
+  uuid: string;
+  side: ObligationSide;
+  person_name: string;
+  currency: ObligationCurrency;
+  amount: number;
+  amount_usdt: number;
+  rate_used?: number | null;
+  ves_equivalent?: number | null;
+  pocket: string;
+  notes?: string | null;
+  is_active: boolean;
+  updated_at?: string | null;
+  recent_adjustments: FinanceObligationAdjustment[];
+}
+
+export interface BalanceSheetAccountItem {
+  uuid: string;
+  provider: string;
+  account_type: AccountType;
+  label: string;
+  currency: string;
+  pocket: string;
+  origin: 'AUTO' | 'MANUAL';
+  current_balance: number;
+  current_balance_usdt: number;
+  last_synced_at?: string | null;
+  is_active: boolean;
+}
+
+export interface BalanceSheetPocketItem {
+  pocket: string;
+  label: string;
+  available_usdt: number;
+  liability_usdt: number;
+  net_usdt: number;
+  coverage_pct: number;
+  status: 'OK' | 'DEFICIT';
+}
+
+export interface BalanceSheetAlertItem {
+  tone: 'error' | 'warning' | 'info';
+  title: string;
+  message: string;
+}
+
+export interface BalanceSheetRates {
+  ves_per_usdt?: number | null;
+  cop_per_usdt?: number | null;
+  bcv_ves_per_usd?: number | null;
+}
+
+export interface FinanceBalanceSheet {
+  liquid_usdt: number;
+  receivables_usdt: number;
+  liabilities_usdt: number;
+  gross_assets_usdt: number;
+  net_worth_usdt: number;
+  rates: BalanceSheetRates;
+  pockets: BalanceSheetPocketItem[];
+  alerts: BalanceSheetAlertItem[];
+  accounts: BalanceSheetAccountItem[];
+  obligations: FinanceObligation[];
+}
+
+export interface FinanceSnapshot {
+  uuid: string;
+  label: string;
+  snapshot_at: string;
+  liquid_usdt: number;
+  receivables_usdt: number;
+  liabilities_usdt: number;
+  net_worth_usdt: number;
+  ves_rate?: number | null;
+  cop_rate?: number | null;
+  bcv_rate?: number | null;
+}
+
+export interface FinanceQuickEntryResponse {
+  kind: QuickEntryKind;
+  volume_usdt: number;
+  my_profit_usdt: number;
+  partner_profit_usdt: number;
+  created_movement_uuids: string[];
+  updated_obligation_uuid?: string | null;
+}
+
 export const financeService = {
   async getWeeklySummary(weekStart?: string) {
     const qs = weekStart ? `?week_start=${encodeURIComponent(weekStart)}` : '';
     return httpClient.get<WeeklyFinanceSummary>(`/admin/finance/summary${qs}`);
+  },
+
+  async getBalanceSheet() {
+    return httpClient.get<FinanceBalanceSheet>('/admin/finance/balance-sheet');
   },
 
   async listMovements(params: {
@@ -130,12 +235,25 @@ export const financeService = {
 
   async createAccount(payload: {
     provider: string;
-    account_type: 'BANK' | 'CRYPTO';
+    account_type: AccountType;
     label: string;
     currency: string;
     account_number_last4?: string;
+    current_balance?: number;
   }) {
     return httpClient.post<FinanceAccount>('/admin/finance/accounts', payload);
+  },
+
+  async updateAccount(
+    uuid: string,
+    payload: {
+      label?: string;
+      account_number_last4?: string;
+      current_balance?: number;
+      is_active?: boolean;
+    }
+  ) {
+    return httpClient.patch<FinanceAccount>(`/admin/finance/accounts/${uuid}`, payload);
   },
 
   async createMovement(payload: {
@@ -159,6 +277,67 @@ export const financeService = {
     }
   ) {
     return httpClient.patch<FinanceMovement>(`/admin/finance/movements/${uuid}`, payload);
+  },
+
+  async createQuickEntry(payload: {
+    kind: QuickEntryKind;
+    currency: ObligationCurrency;
+    amount: number;
+    my_profit_pct?: number;
+    partner_profit_pct?: number;
+    description?: string;
+    category?: string;
+    account_uuid?: string;
+    obligation_uuid?: string;
+    obligation_direction?: 'ADD' | 'SUB';
+  }) {
+    return httpClient.post<FinanceQuickEntryResponse>('/admin/finance/quick-entry', payload);
+  },
+
+  async listObligations(activeOnly = false) {
+    return httpClient.get<FinanceObligation[]>(
+      `/admin/finance/obligations${activeOnly ? '?active_only=true' : ''}`
+    );
+  },
+
+  async createObligation(payload: {
+    side: ObligationSide;
+    person_name: string;
+    currency: ObligationCurrency;
+    amount: number;
+    pocket?: string;
+    notes?: string;
+  }) {
+    return httpClient.post<FinanceObligation>('/admin/finance/obligations', payload);
+  },
+
+  async updateObligation(
+    uuid: string,
+    payload: {
+      person_name?: string;
+      currency?: ObligationCurrency;
+      amount?: number;
+      notes?: string;
+      is_active?: boolean;
+    }
+  ) {
+    return httpClient.patch<FinanceObligation>(`/admin/finance/obligations/${uuid}`, payload);
+  },
+
+  async adjustObligation(uuid: string, payload: { delta: number; note?: string }) {
+    return httpClient.post<FinanceObligation>(`/admin/finance/obligations/${uuid}/adjust`, payload);
+  },
+
+  async deleteObligation(uuid: string) {
+    return httpClient.delete<void>(`/admin/finance/obligations/${uuid}`);
+  },
+
+  async listSnapshots(limit = 30) {
+    return httpClient.get<FinanceSnapshot[]>(`/admin/finance/snapshots?limit=${limit}`);
+  },
+
+  async createSnapshot(label?: string) {
+    return httpClient.post<FinanceSnapshot>('/admin/finance/snapshots', { label });
   },
 
   async importCsv(accountUuid: string, csvContent: string) {
