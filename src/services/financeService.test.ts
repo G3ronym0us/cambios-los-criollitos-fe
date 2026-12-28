@@ -46,6 +46,18 @@ describe('financeService', () => {
     });
   });
 
+  it('passes pagination and filter query params to listMovements', async () => {
+    vi.mocked(httpClient.get).mockResolvedValue({ success: true, data: { items: [], total: 0 } });
+    await financeService.listMovements({
+      classification: 'EXPENSE_PERSONAL',
+      page: 2,
+      limit: 20,
+    });
+    expect(httpClient.get).toHaveBeenCalledWith(
+      '/admin/finance/movements?classification=EXPENSE_PERSONAL&page=2&limit=20'
+    );
+  });
+
   it('calls balance sheet, obligations, snapshots, and quick-entry endpoints', async () => {
     vi.mocked(httpClient.get).mockResolvedValue({ success: true, data: {} as never });
     vi.mocked(httpClient.post).mockResolvedValue({ success: true, data: {} as never });

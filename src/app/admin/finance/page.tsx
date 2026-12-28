@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -74,6 +74,15 @@ function fmtUsdt(val: number, hide = false): string {
   return `$${val.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function buildPageWindow(page: number, totalPages: number): number[] {
+  const span = 5;
+  const start = Math.max(1, Math.min(page - Math.floor(span / 2), totalPages - span + 1));
+  const end = Math.min(totalPages, start + span - 1);
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+}
+
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
+
 export default function FinancePage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('patrimonio');
   const [hideAmounts, setHideAmounts] = useState(false);
@@ -92,11 +101,16 @@ export default function FinancePage() {
   const [reconciling, setReconciling] = useState(false);
   const [savingSnapshot, setSavingSnapshot] = useState(false);
 
-  // Weekly Movements Filters
+  // Weekly Movements Filters & Pagination
   const [accountFilter, setAccountFilter] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [channelFilter, setChannelFilter] = useState('');
   const [search, setSearch] = useState('');
+  const [movScope, setMovScope] = useState<'week' | 'all'>('week');
+  const [movPage, setMovPage] = useState(1);
+  const [movPageSize, setMovPageSize] = useState<number>(20);
+  const [loadingMovements, setLoadingMovements] = useState(false);
+  const movReqSeqRef = useRef(0);
 
   // Collapsible tools inside Diario tab
   const [showCsvImport, setShowCsvImport] = useState(false);
@@ -110,7 +124,7 @@ export default function FinancePage() {
   const [rClass, setRClass] = useState<MovementClassification>('EXPENSE_PERSONAL');
   const [rCategory, setRCategory] = useState('');
 
-  const loadAll = useCallback(async () => {
+  const loadCore = useCallback(async () => {
     const [bsRes, snapsRes, sumRes, rulesRes] = await Promise.all([
       financeService.getBalanceSheet(),
       financeService.listSnapshots(30),
@@ -130,29 +144,69 @@ export default function FinancePage() {
         const bank = sumRes.data.accounts.find((a) => a.account_type === 'BANK');
         if (bank) setCsvAccountUuid(bank.uuid);
       }
-      const movRes = await financeService.listMovements({
-        account_uuid: accountFilter || undefined,
-        classification: classFilter || undefined,
-        channel: channelFilter || undefined,
-        date_from: sumRes.data.week_start,
-        date_to: sumRes.data.week_end,
-        search: search || undefined,
-        limit: 200,
-      });
-      if (movRes.success && movRes.data) {
-        setMovements(movRes.data.items);
-        setTotalMovements(movRes.data.total);
-      }
     }
     if (rulesRes.success && rulesRes.data) {
       setRules(rulesRes.data);
     }
     setLoading(false);
-  }, [weekStart, accountFilter, classFilter, channelFilter, search, csvAccountUuid]);
+  }, [weekStart, csvAccountUuid]);
+
+  const summaryWeekStart = summary?.week_start;
+  const summaryWeekEnd = summary?.week_end;
+
+  const loadMovements = useCallback(async () => {
+    if (movScope === 'week' && (!summaryWeekStart || !summaryWeekEnd)) return;
+    const reqId = ++movReqSeqRef.current;
+    setLoadingMovements(true);
+    const movRes = await financeService.listMovements({
+      account_uuid: accountFilter || undefined,
+      classification: classFilter || undefined,
+      channel: channelFilter || undefined,
+      date_from: movScope === 'week' ? summaryWeekStart : undefined,
+      date_to: movScope === 'week' ? summaryWeekEnd : undefined,
+      search: search.trim() || undefined,
+      page: movPage,
+      limit: movPageSize,
+    });
+    if (reqId !== movReqSeqRef.current) return;
+    setLoadingMovements(false);
+    if (movRes.success && movRes.data) {
+      const nextTotal = movRes.data.total;
+      const maxPage = Math.max(1, Math.ceil(nextTotal / movPageSize));
+      if (movPage > maxPage) {
+        setMovPage(maxPage);
+        return;
+      }
+      setMovements(movRes.data.items);
+      setTotalMovements(nextTotal);
+    }
+  }, [
+    movScope,
+    summaryWeekStart,
+    summaryWeekEnd,
+    accountFilter,
+    classFilter,
+    channelFilter,
+    search,
+    movPage,
+    movPageSize,
+  ]);
+
+  const loadAll = useCallback(async () => {
+    await Promise.all([loadCore(), loadMovements()]);
+  }, [loadCore, loadMovements]);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    void loadCore();
+  }, [loadCore]);
+
+  useEffect(() => {
+    void loadMovements();
+  }, [loadMovements]);
+
+  useEffect(() => {
+    setMovPage(1);
+  }, [weekStart, movScope, accountFilter, classFilter, channelFilter, search, movPageSize]);
 
   const handleSyncBinance = async () => {
     setSyncingBinance(true);
@@ -648,7 +702,33 @@ export default function FinancePage() {
             {/* Movements Section (Cards on Mobile, Table on Desktop) */}
             <section className="rounded-2xl border bg-card p-4 shadow-sm space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <h2 className="text-sm font-bold">Movimientos ({totalMovements})</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold">Movimientos ({totalMovements})</h2>
+                  <div className="inline-flex rounded-lg border bg-background p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setMovScope('week')}
+                      className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                        movScope === 'week'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Esta semana
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMovScope('all')}
+                      className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                        movScope === 'all'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Todo
+                    </button>
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
                   <select
                     className="h-9 rounded-xl border bg-background px-2.5 text-xs"
@@ -697,10 +777,14 @@ export default function FinancePage() {
 
               {movements.length === 0 ? (
                 <p className="py-8 text-center text-xs text-muted-foreground">
-                  No hay movimientos para estos filtros en esta semana.
+                  {loadingMovements
+                    ? 'Cargando movimientos...'
+                    : movScope === 'week'
+                    ? 'No hay movimientos para estos filtros en esta semana.'
+                    : 'No hay movimientos para estos filtros.'}
                 </p>
               ) : (
-                <>
+                <div className={loadingMovements ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
                   {/* Mobile Cards (<768px) */}
                   <div className="md:hidden space-y-2.5">
                     {movements.map((m) => (
@@ -829,7 +913,90 @@ export default function FinancePage() {
                       </tbody>
                     </table>
                   </div>
-                </>
+
+                  {/* Pagination Footer (Mobile + Desktop) */}
+                  {(() => {
+                    const totalPages = Math.max(1, Math.ceil(totalMovements / movPageSize));
+                    const fromIdx = (movPage - 1) * movPageSize + 1;
+                    const toIdx = Math.min(movPage * movPageSize, totalMovements);
+                    return (
+                      <div className="mt-4 pt-3 border-t flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 text-xs text-muted-foreground">
+                          <span>
+                            Viendo <strong className="text-foreground">{fromIdx}–{toIdx}</strong> de{' '}
+                            <strong className="text-foreground">{totalMovements}</strong>
+                          </span>
+                          <label className="inline-flex items-center gap-1.5">
+                            <span>Mostrar</span>
+                            <select
+                              aria-label="Movimientos por página"
+                              className="h-8 rounded-lg border bg-background px-2 text-xs text-foreground"
+                              value={movPageSize}
+                              onChange={(e) => setMovPageSize(Number(e.target.value))}
+                            >
+                              {PAGE_SIZE_OPTIONS.map((n) => (
+                                <option key={n} value={n}>
+                                  {n}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+
+                        {totalPages > 1 && (
+                          <div className="flex items-center justify-between sm:justify-end gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-xl px-3 text-xs"
+                              disabled={movPage <= 1 || loadingMovements}
+                              onClick={() => setMovPage((p) => Math.max(1, p - 1))}
+                            >
+                              <ChevronLeft className="h-4 w-4 mr-1" />
+                              Anterior
+                            </Button>
+
+                            <span className="sm:hidden text-xs font-mono text-muted-foreground px-2">
+                              {movPage} / {totalPages}
+                            </span>
+
+                            <div className="hidden sm:flex items-center gap-1">
+                              {buildPageWindow(movPage, totalPages).map((p) => (
+                                <Button
+                                  key={p}
+                                  type="button"
+                                  variant={p === movPage ? 'default' : 'outline'}
+                                  size="sm"
+                                  disabled={loadingMovements}
+                                  aria-current={p === movPage ? 'page' : undefined}
+                                  className={`h-9 w-9 p-0 rounded-xl text-xs font-mono ${
+                                    p === movPage ? 'pointer-events-none' : ''
+                                  }`}
+                                  onClick={() => setMovPage(p)}
+                                >
+                                  {p}
+                                </Button>
+                              ))}
+                            </div>
+
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-xl px-3 text-xs"
+                              disabled={movPage >= totalPages || loadingMovements}
+                              onClick={() => setMovPage((p) => Math.min(totalPages, p + 1))}
+                            >
+                              Siguiente
+                              <ChevronRight className="h-4 w-4 ml-1" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
               )}
             </section>
           </div>
